@@ -192,6 +192,58 @@ func (a *App) eventRows(idx eventIndex) ([]eventRow, error) {
 	}
 	return rows, nil
 }
+
+// Rehearse on an unpublished, disposable event. Its roster, scores, undo
+// history and reveals must never reach the saved event or the LAN.
+func (a *App) rehearse(key, name string) error {
+	if a.live != nil {
+		return errors.New("Zuerst das LAN-Event stoppen")
+	}
+	if err := a.canSwitch(); err != nil {
+		return err
+	}
+	source, err := a.loadManaged(key)
+	if err != nil {
+		return err
+	}
+	if len(source.E.Games) == 0 {
+		return errors.New("Zuerst Spiele auswählen")
+	}
+	dir, err := os.MkdirTemp(a.staging, "rehearsal-")
+	if err != nil {
+		return err
+	}
+	h, err := loadHost(dir, a.storage)
+	if err != nil {
+		os.RemoveAll(dir)
+		return err
+	}
+	h.rehearsal = true
+	h.catalog = source.catalog
+	h.E.Games = source.E.Games
+	h.E.Scheme = source.E.Scheme
+	h.E.Show = Show{Theme: source.E.Show.Theme, Sound: source.E.Show.Sound}
+	h.E.PracticeSeconds = source.E.PracticeSeconds
+	a.useEvent(h, key, name)
+	return nil
+}
+
+func (a *App) endRehearsal() error {
+	if a.host == nil || !a.host.rehearsal {
+		return errors.New("Keine Generalprobe aktiv")
+	}
+	if err := a.canSwitch(); err != nil {
+		return err
+	}
+	h, err := a.loadManaged(a.eventKey)
+	if err != nil {
+		return err
+	}
+	dir := a.host.dir
+	a.useEvent(h, a.eventKey, a.eventName)
+	return os.RemoveAll(dir)
+}
+
 func (a *App) changeEvent(in eventRequest) error {
 	idx, err := a.readIndex()
 	if err != nil {
@@ -213,6 +265,11 @@ func (a *App) changeEvent(in eventRequest) error {
 		}
 	}
 	switch in.Op {
+	case "rehearse":
+		if idx.Entries[i].Archived {
+			return errors.New("Event zuerst wiederherstellen")
+		}
+		return a.rehearse(in.Key, idx.Entries[i].Name)
 	case "new", "copy":
 		var source *Host
 		if in.Op == "copy" {
@@ -334,6 +391,14 @@ func (a *App) eventsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if in.Op == "endRehearsal" {
+		respond(w, true, a.endRehearsal())
+		return
+	}
+	if a.host != nil && a.host.rehearsal {
+		respond(w, nil, errors.New("Zuerst die Generalprobe beenden"))
+		return
+	}
 	if in.Op == "folder" {
 		respond(w, true, a.useFolder(in.Folder, true))
 		return

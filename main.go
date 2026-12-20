@@ -158,7 +158,7 @@ func (a *App) local() http.Handler {
 		c := a.client
 		l := c.connection()
 		type local struct {
-			Planning                     bool
+			Planning, Rehearsal          bool
 			EventName                    string
 			Tray                         string
 			Free                         freeView
@@ -175,6 +175,7 @@ func (a *App) local() http.Handler {
 		}
 		out := local{RelaysOff: a.relayOff.Load(), Planning: planning, EventName: title, Tray: takeTray(), Free: a.free.view(), Hardware: c.hardware.Load(), Compatibility: map[string]Compatibility{}, Host: h != nil, Platform: runtime.GOOS}
 		if h != nil {
+			out.Rehearsal = h.rehearsal
 			out.LAN = lanAddress() + ":" + port
 			h.mu.Lock()
 			e := h.advance()
@@ -272,7 +273,7 @@ func (a *App) local() http.Handler {
 		if e == nil {
 			e = h.advance()
 		}
-		if e == nil && a.planning && act.Op == "spin" {
+		if e == nil && a.planning && !h.rehearsal && act.Op == "spin" {
 			e = errors.New("Zuerst das LAN-Event starten")
 		}
 		if e == nil {

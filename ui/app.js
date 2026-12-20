@@ -18,7 +18,7 @@ let local = {},
   previous = "",
   lastView = "",
   wheelLabels = [],
-  wheelAngle = 0,
+  wheelAnimation = 0,
   wheelFrame = "",
   notified = 0;
 function changed(id, html) {
@@ -271,7 +271,7 @@ function renderCompatibility(games) {
 }
 function lobbyPlayer(p) {
   const name = esc(p.Name) + (p.ID === local.Player ? t(" (du)") : "");
-  if (stage || v.Phase !== "lobby") return name;
+  if (stage || local.Rehearsal || v.Phase !== "lobby") return name;
   const link = v.Connections?.[p.ID];
   const label = link
     ? routeName(link.Route) + " · " + Math.round(link.Latency) + " ms"
@@ -317,7 +317,9 @@ function render() {
     ? t("BEAMER / LIVE")
     : local.Host
       ? local.Planning
-        ? t("VORBEREITUNG")
+        ? local.Rehearsal
+          ? t("GENERALPROBE")
+          : t("VORBEREITUNG")
         : "CONTROLLER"
       : v
         ? t("SPIELER / LIVE")
@@ -334,11 +336,14 @@ function render() {
   $("below").hidden = !join || !!local.Planning;
   document.body.classList.toggle("welcome", !v && !stage);
   $("hostBtn").hidden = stage || (!!v && !local.Host);
-  $("hostBtn").textContent =
-    local.Host && local.EventName
+  $("hostBtn").textContent = local.Rehearsal
+    ? t("Generalprobe beenden")
+    : local.Host && local.EventName
       ? "Events · " + local.EventName + " ▾"
       : "Events";
-  $("hostBtn").title = t("Meine Events");
+  $("hostBtn").title = local.Rehearsal
+    ? t("Generalprobe beenden")
+    : t("Meine Events");
   $("session").hidden = !v;
   if (local.Host && join) {
     $("discovered").hidden = true;
@@ -477,10 +482,16 @@ function render() {
   let controls = "";
   if (local.Host && !stage) {
     controls = liveControls(phase, g, games, win);
-    if (local.Planning) {
+    if (local.Rehearsal) {
+      controls =
+        t(
+          "<p>Private Generalprobe mit simulierten Spielern. Ergebnisse werden verworfen.</p>",
+        ) + controls;
+    } else if (local.Planning) {
       controls =
         (phase === "lobby" ? scoringSelect("scheme", v.Scheme) : "") +
         t("<p>Privat · Das Event ist im LAN nicht sichtbar.</p>") +
+        (games.length ? t("<button data-rehearse>Generalprobe</button>") : "") +
         t('<button data-lib="catalog">Event-Auswahl öffnen</button>') +
         t('<button class="primary" data-manager>Zum Eventstart</button>');
     } else
@@ -579,21 +590,10 @@ function render() {
       .join("") || t("<p>Noch keine Spieler.</p>"),
   );
 }
-function wheel() {
-  if (!$("wheel")) return;
-  const ctx = $("wheel").getContext("2d"),
-    names = wheelLabels.length ? wheelLabels : Array(8).fill("✦"),
-    n = names.length,
-    tau = 2 * Math.PI;
-  const i = names.indexOf(v?.Selected),
-    end = i < 0 ? Math.PI / n : tau * 6 - ((i + 0.5) * tau) / n;
-  let progress = 1;
-  if (v?.Phase === "spin")
-    progress = Math.min(
-      1,
-      Math.max(0, (Date.now() + offset - v.Start) / (v.Until - v.Start)),
-    );
-  wheelAngle = end * (1 - Math.pow(1 - progress, 3));
+// Keep the wheel in the DOM while Live is hidden. Animate its transforms
+// using the controller clock so late viewers catch up immediately.
+function drawWheel() {
+  const names = wheelLabels.length ? wheelLabels : Array(8).fill("✦");
   const labels = names.map(
     (name) =>
       (!stage &&
@@ -601,83 +601,77 @@ function wheel() {
         local.Desk?.Catalog?.find((g) => g.Alias === name)?.Name) ||
       name,
   );
-  const key =
-    (v?.Show?.Theme || "") + labels.join("|") + ":" + wheelAngle.toFixed(5);
-  if (wheelFrame !== key) {
-    wheelFrame = key;
-    ctx.clearRect(0, 0, 640, 640);
-    ctx.save();
-    ctx.translate(320, 320);
-    ctx.rotate(-Math.PI / 2);
-    function ring(r, color, width) {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, tau);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.stroke();
+  const theme = v?.Show?.Theme;
+  const key = JSON.stringify([
+    labels,
+    theme,
+    v?.Selected,
+    v?.Phase,
+    v?.Start,
+    v?.Until,
+  ]);
+  const n = names.length;
+  if (wheelFrame === key) return;
+  const colors = {
+    ice: ["#9df4ff", "#bba5ff", "#76e5ce", "#fff5e3"],
+    sunset: ["#ffc576", "#ff9bae", "#edbaff", "#ffe7be"],
+  }[theme] || ["#e5ff66", "#ffa9d5", "#bba5ff", "#fff5e3"];
+  const angle = 360 / n,
+    arc = (2 * Math.PI) / n;
+  const slices = labels.map((label, j) => {
+    const shape =
+      n === 1
+        ? '<circle r="269"/>'
+        : `<path d="M0 0H269A269 269 0 0 1 ${269 * Math.cos(arc)} ${269 * Math.sin(arc)}Z"/>`;
+    return `<g transform="rotate(${angle * j})" fill="${colors[j % 4]}" stroke="#231634" stroke-width="4">${shape}</g>`;
+  });
+  const text = labels.map(
+    (label, j) =>
+      `<text transform="rotate(${angle * (j + 0.5)}) translate(176 0) rotate(${n === 1 ? 90 : 0})" y="7" font-size="${n === 1 ? 32 : 22}">${esc(label)}</text>`,
+  );
+  $("rotor").innerHTML = slices.join("") + text.join("");
+  wheelFrame = key;
+  fitWheelLabels();
+  cancelAnimationFrame(wheelAnimation);
+  const selected = names.indexOf(v?.Selected);
+  const end = selected < 0 ? 180 / n : 2160 - ((selected + 0.5) * 360) / n;
+  const captions = $("rotor").querySelectorAll("text");
+  function turn() {
+    const progress =
+      v?.Phase === "spin" && v.Until > v.Start
+        ? Math.min(
+            1,
+            Math.max(0, (Date.now() + offset - v.Start) / (v.Until - v.Start)),
+          )
+        : 1;
+    const angle = end * (1 - Math.pow(1 - progress, 3));
+    if (n > 1) {
+      captions.forEach((label, j) => {
+        const mid = ((j + 0.5) * 360) / n;
+        const flip = Math.sin(((mid + angle) * Math.PI) / 180) < 0;
+        if (label.dataset.flip === String(flip)) return;
+        label.dataset.flip = String(flip);
+        label.setAttribute(
+          "transform",
+          `rotate(${mid}) translate(176 0) rotate(${flip ? 180 : 0})`,
+        );
+      });
     }
-    ring(283, "#231634", 36);
-    ring(283, "#473457", 23);
-    for (let j = 0; j < 32; j++) {
-      ctx.rotate(tau / 32);
-      ctx.beginPath();
-      ctx.arc(283, 0, 5, 0, tau);
-      ctx.fillStyle = j % 2 ? "#ffa9d5" : "#e5ff66";
-      ctx.fill();
-    }
-    ctx.rotate(wheelAngle);
-    for (let j = 0; j < n; j++) {
-      const a = (j * tau) / n,
-        b = ((j + 1) * tau) / n;
-      ctx.beginPath();
-      if (n > 1) ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 269, a, b);
-      ctx.closePath();
-      ctx.fillStyle = ({
-        ice: ["#9df4ff", "#bba5ff", "#76e5ce", "#fff5e3"],
-        sunset: ["#ffc576", "#ff9bae", "#edbaff", "#ffe7be"],
-      }[v?.Show?.Theme] || ["#e5ff66", "#ffa9d5", "#bba5ff", "#fff5e3"])[j % 4];
-      ctx.fill();
-      ctx.strokeStyle = "#231634";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.save();
-      const mid = (a + b) / 2;
-      ctx.rotate(mid);
-      ctx.translate(176, 0);
-      if (n === 1) ctx.rotate(Math.PI / 2);
-      else if (Math.sin(mid + wheelAngle) < 0) ctx.rotate(Math.PI);
-      ctx.fillStyle = "#231634";
-      ctx.font =
-        n === 1 ? "800 32px DM, sans-serif" : "800 22px DM, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(labels[j], 0, 7, n === 1 ? 290 : 159);
-      ctx.restore();
-    }
-    ctx.restore();
-    ctx.save();
-    ctx.translate(320, 320);
-    ctx.rotate(-0.2);
-    ctx.beginPath();
-    ctx.arc(0, 0, 82, 0, tau);
-    ctx.fillStyle = "#fff5e3";
-    ctx.fill();
-    ctx.strokeStyle = "#231634";
-    ctx.lineWidth = 7;
-    ctx.stroke();
-    ctx.lineCap = "round";
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    for (const x of [-27, 27]) {
-      ctx.moveTo(x, -35);
-      ctx.lineTo(x, -9);
-    }
-    ctx.moveTo(-44, 13);
-    ctx.quadraticCurveTo(0, 73, 44, 13);
-    ctx.stroke();
-    ctx.restore();
+    $("rotor").setAttribute("transform", `rotate(${angle - 90})`);
+    if (progress < 1) wheelAnimation = requestAnimationFrame(turn);
   }
-  if ($("wheel")) requestAnimationFrame(wheel);
+  turn();
+}
+function fitWheelLabels() {
+  const labels = $("rotor").querySelectorAll("text");
+  const width = labels.length === 1 ? 290 : 159;
+  for (const label of labels) {
+    label.removeAttribute("textLength");
+    if (label.getComputedTextLength() > width) {
+      label.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      label.setAttribute("textLength", width);
+    }
+  }
 }
 async function refresh() {
   const before = Date.now();
@@ -693,6 +687,7 @@ async function refresh() {
       tab = preferences.Tab;
     if (local.View) offset = local.View.Now - (before + Date.now()) / 2;
     render();
+    drawWheel();
     updateFreePlay();
     if (!stage) shellUpdate();
     if (local.Error) note(local.Error);
@@ -986,8 +981,10 @@ document.addEventListener("click", async (e) => {
   if (d.projector) return safe(() => request("/projector", {}));
   if (d.tab) {
     tab = d.tab;
+    wheelFrame = "";
     if (!stage) savePreference({ Tab: tab });
     render();
+    drawWheel();
     updateFreePlay();
   }
   if (d.ask && !(await ask(d.ask))) return;
@@ -1035,11 +1032,9 @@ function ask(message, value) {
     if (!input.hidden) input.select();
   });
 }
-document.fonts.ready.then(() => {
-  wheelFrame = "";
-});
+document.fonts.ready.then(fitWheelLabels);
 bootShell();
-wheel();
+drawWheel();
 if (!stage) {
   setInterval(() => {
     if (!local.View && !manual) scan();

@@ -113,3 +113,48 @@ func TestOpenEventFolder(t *testing.T) {
 		t.Fatal("missing games")
 	}
 }
+
+func TestPrivateRehearsal(t *testing.T) {
+	a := App{dir: t.TempDir(), storage: t.TempDir(), staging: t.TempDir()}
+	original, err := preparedHost(a.dir, a.storage)
+	must(t, err)
+	original.E.Seen["test-a"] = true
+	original.E.Players = []Player{{Name: "Real", Points: 11}}
+	original.E.Strict = true
+	original.E.Games[0].MinPerTeam = 3
+	original.E.Games[1].MaxPerTeam = 1
+	must(t, original.persist())
+	file := filepath.Join(a.dir, "event.json")
+	before, err := os.ReadFile(file)
+	must(t, err)
+	req := eventRequest{Op: "rehearse", Key: originalEvent}
+	a.live = &publication{}
+	if a.changeEvent(req) == nil {
+		t.Fatal("replaced a live event")
+	}
+	a.live = nil
+	must(t, a.changeEvent(req))
+	h := a.host
+	if a.live != nil || !a.planning || !h.rehearsal || h.editable() || h.E.ID == original.E.ID || len(h.E.Players) != 0 || len(h.E.Seen) != 0 {
+		t.Fatal("rehearsal not isolated")
+	}
+	for _, alias := range []string{"test-a", "test-b"} {
+		must(t, h.act(Action{Op: "spin", Alias: alias}))
+		h.E.Until = now() - 1
+		must(t, h.advance())
+		must(t, h.E.validTeams(h.current()))
+		must(t, h.act(Action{Op: "skipTimer"}))
+		must(t, h.act(Action{Op: "match"}))
+		must(t, h.act(Action{Op: "win", Team: 1}))
+		must(t, h.act(Action{Op: "next"}))
+	}
+	must(t, a.endRehearsal())
+	after, err := os.ReadFile(file)
+	must(t, err)
+	if string(before) != string(after) || a.host.E.ID != original.E.ID || a.host.rehearsal || a.host.E.Players[0].Points != 11 {
+		t.Fatal("saved event changed")
+	}
+	if _, err := os.Stat(h.dir); !os.IsNotExist(err) {
+		t.Fatal("rehearsal files retained")
+	}
+}

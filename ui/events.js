@@ -55,7 +55,10 @@ if (!stage) {
         if (entry.Current && live) button("LAN-Event stoppen", "stop");
         if (!live) {
           if (!entry.Current) button("Vorbereiten", "open", !entry.Games);
-          if (entry.Games) button("Event starten", "start", true);
+          if (entry.Games) {
+            button("Generalprobe", "rehearse");
+            button("Event starten", "start", true);
+          }
         }
         if (entry.Current) button("Event-Auswahl", "catalog", !entry.Games);
         if (entry.Current && !live) button("Schließen", "close");
@@ -106,11 +109,15 @@ if (!stage) {
           op = "open";
         }
       }
-      if (["start", "open", "stop", "close"].includes(op)) {
+      if (
+        ["start", "open", "stop", "close", "rehearse", "endRehearsal"].includes(
+          op,
+        )
+      ) {
         await savePreference({
           Seen: true,
           Library: false,
-          Tab: op === "start" || op === "close" ? "live" : "desk",
+          Tab: ["start", "close", "rehearse"].includes(op) ? "live" : "desk",
         });
         location.reload();
         return;
@@ -119,6 +126,7 @@ if (!stage) {
       draw();
     } catch (e) {
       feedback.textContent = e.message;
+      if (!dialog.open) note(e.message);
     } finally {
       busy = false;
     }
@@ -157,7 +165,17 @@ if (!stage) {
       feedback.textContent = err.message;
     }
   };
+  document.addEventListener("click", async (e) => {
+    if (!e.target.closest("[data-rehearse]") || busy) return;
+    try {
+      const current = (await api("list")).find((row) => row.Current);
+      if (current) await run("rehearse", current);
+    } catch (error) {
+      note(error.message);
+    }
+  });
   $("hostBtn").onclick = () => {
+    if (local.Rehearsal) return run("endRehearsal");
     $("eventFolder").open = false;
     dialog.showModal();
     rows.textContent = t("Bitte warten …");

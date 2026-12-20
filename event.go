@@ -64,6 +64,7 @@ type Event struct {
 	Games                  []Game
 }
 type Host struct {
+	rehearsal                bool
 	reports                  map[string]readiness
 	match                    *matchServer
 	matchError               string
@@ -249,14 +250,29 @@ func (h *Host) act(a Action) error {
 			}
 			var candidates []Game
 			for _, g := range e.Games {
-				if ((a.Alias == "" && !e.Seen[g.Alias]) || a.Alias == g.Alias) && (!e.Strict || h.ready(g.Alias)) && g.fits(e.activeCount()) {
+				if ((a.Alias == "" && !e.Seen[g.Alias]) || a.Alias == g.Alias) && (h.rehearsal || (!e.Strict || h.ready(g.Alias)) && g.fits(e.activeCount())) {
 					candidates = append(candidates, g)
 				}
 			}
 			if len(candidates) == 0 {
 				return fmt.Errorf("Kein Spiel passt zur Spielerzahl und zum Bereitschaftsfilter.")
 			}
-			e.Selected = candidates[pick(len(candidates))].Alias
+			game := candidates[pick(len(candidates))]
+			if h.rehearsal {
+				// Keep scores across rounds, benching surplus stand-ins for smaller games.
+				if game.Teams < 1 || game.Teams > 32 || game.MinPerTeam < 1 || game.MaxPerTeam < game.MinPerTeam || game.MaxPerTeam > 256 {
+					return errors.New("Ungültige Teamgröße")
+				}
+				count := game.Teams * min(game.MaxPerTeam, max(2, game.MinPerTeam))
+				for len(e.Players) < count {
+					i := len(e.Players) + 1
+					e.Players = append(e.Players, Player{ID: token()[:12], Name: fmt.Sprintf("Demo %02d", i)})
+				}
+				for i := range e.Players {
+					e.Players[i].Benched = i >= count
+				}
+			}
+			e.Selected = game.Alias
 			e.Phase = "spin"
 			e.Start = now() + 800
 			e.Until = e.Start + 5000

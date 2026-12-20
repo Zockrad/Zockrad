@@ -9,6 +9,10 @@
 
 To open another existing profile, choose **Events → Switch event folder**. Select the private directory containing `event.json` or `events.json`. Leave the encrypted storage field empty for its `blocks` subdirectory or select the separate storage location. This uses the files in place. The normal desktop remembers the folder. Dedicated shortcuts with explicit paths keep their own settings.
 
+## Rehearse a round
+
+Choose **Events → Rehearsal** on an event with selected games. Stop a live LAN event first. In **Live**, spin the wheel, try the countdown, start a match and award a win. The draw adds simulated players to fit each game. **End rehearsal** discards the temporary scores and reveals and returns to private preparation. The rehearsal stays local. Launching a game or server still requires a separate action.
+
 ## Before the event
 
 Open **Bibliothek → Spiel hinzufügen** in controller mode. Enter a folder path or drop a folder onto the form. Dropping copies the files into temporary storage until the app exits. Use the original path for large archives and native Unix executables with special permissions. Select **Startdateien suchen** and verify the detected entry.
@@ -21,7 +25,7 @@ Use **Frisch entpackt testen** for a fresh temporary installation of the package
 
 **Regie → Startklar?** shows self-reported player status. Reports expire after 15 seconds. The optional draw filter requires complete downloads and passing hardware checks for every active player. Unknown requirements need moderator review. Space estimates exclude temporary runtime expansion. No private readiness data appears on the projector.
 
-Open **Downloads** from the header or library. The chart samples incoming Syncthing bytes and verified cache or extraction bytes. Hard links can make cache throughput exceed physical writes. Peer totals cover this process. Priority requests use existing Syncthing connections. Match throttling caps receive and send at 256 and 128 KiB/s respectively, preserving lower manual limits.
+Open **Downloads** from the header or library. The chart samples incoming Syncthing bytes and verified cache or extraction bytes. Hard links can make cache throughput exceed physical writes. Peer totals cover this process. Priority requests use existing Syncthing connections. Enable additional match limits to set download and upload rates independently (defaults of 256 and 128 KiB/s). Zero disables the extra cap for that direction. Stricter general limits still apply. Normal rates resume when the match ends.
 
 **Regie → Show, Pausen & Wiederherstellung** controls wheel colors, sound and a timed projector intermission. Breaks leave round timers running. The final standings include round results and player awards.
 

@@ -238,8 +238,11 @@ const translations = {
   "Empfang · KiB/s": "Download · KiB/s",
   "Versand · KiB/s": "Upload · KiB/s",
   "0 = unbegrenzt": "0 = unlimited",
-  "Im Match auf 256 / 128 KiB/s begrenzen":
-    "Limit to 256 / 128 KiB/s during matches",
+  "Im Match zusätzlich begrenzen": "Apply additional limits during matches",
+  "Empfang im Match · KiB/s": "Match download · KiB/s",
+  "Versand im Match · KiB/s": "Match upload · KiB/s",
+  "0 = kein zusätzliches Limit. Das niedrigere Limit gilt.":
+    "0 = no additional limit. The lower limit applies.",
   Speichern: "Save",
   "Automatisch nach Updates suchen": "Check for updates automatically",
   "Die Regie lädt dich ins virtuelle LAN ein. Der Netzwerkhelfer benötigt Administratorrechte. Nur in vertrauenswürdigen Gruppen verbinden.":
@@ -277,6 +280,16 @@ const translations = {
   "Event sichern": "Back up event",
   "In leere Lobby übernehmen": "Restore into empty lobby",
   "Event-Auswahl": "Event selection",
+  Generalprobe: "Rehearsal",
+  GENERALPROBE: "REHEARSAL",
+  "Generalprobe beenden": "End rehearsal",
+  "Zur Generalprobe": "Back to rehearsal",
+  "Keine Generalprobe aktiv": "No rehearsal running",
+  "Zuerst die Generalprobe beenden": "End the rehearsal first",
+  "Simulierte Spieler werden beim Drehen automatisch ergänzt.":
+    "Simulated players are added automatically when you spin.",
+  "Private Generalprobe mit simulierten Spielern. Ergebnisse werden verworfen.":
+    "Private rehearsal with simulated players. Results will be discarded.",
   "Generalprobe & freies Spiel": "Rehearsal & free play",
   "Ohne Auslosung oder Punkte. Die Spiele bleiben für die Teilnehmer verdeckt.":
     "No draws or points. Games stay hidden from participants.",
