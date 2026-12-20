@@ -444,6 +444,7 @@ function render() {
     tab = "live";
     previousSpin = v.Start;
     render();
+    if ($("wheel").getClientRects().length) window.scrollTo(0, 0);
     return;
   }
   scheduleAnnouncement(g);
