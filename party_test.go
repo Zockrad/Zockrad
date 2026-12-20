@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -138,7 +139,9 @@ func TestPauseAndResumeEventDownload(t *testing.T) {
 	cleanupTestSync(t, c.internet)
 	c.link = Link{Event: h.E.ID, Host: server.URL, Credential: token(), Name: "Tester"}
 	must(t, call("POST", server.URL+"/join", "", c.link, &c.link.ID))
-	c.internet.settings.Limits = limits{Paused: true, Priority: h.E.Games[0].Alias, Auto: true}
+	c.internet.settings.Limits.Paused = true
+	c.internet.settings.Limits.Priority = h.E.Games[0].Alias
+	c.internet.settings.Limits.Auto = true
 	c.syncOnce()
 	cfg, err := c.internet.configuration()
 	must(t, err)
@@ -215,4 +218,53 @@ func TestLobbyConnectionVisibility(t *testing.T) {
 			t.Fatal("exposed private report")
 		}
 	}
+}
+
+func TestMatchBandwidthSettings(t *testing.T) {
+	cache := t.TempDir()
+	must(t, saveJSON(filepath.Join(cache, "preshare", "settings.json"), map[string]any{"Limits": map[string]any{"Auto": true, "Up": 64}}))
+	p, err := openPreshare(cache)
+	must(t, err)
+	if l := p.settings.Limits; l.MatchDown != 256 || l.MatchUp != 128 || l.Up != 64 {
+		t.Fatal(l)
+	}
+	mux := http.NewServeMux()
+	a := App{client: &Client{cache: cache}, internet: p}
+	a.partyLocal(mux)
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("POST", "/downloads", strings.NewReader(body)))
+		return rec.Code
+	}
+	if post(`{"Set":{"Auto":true,"Down":4096,"Up":64,"MatchDown":768,"MatchUp":0}}`) != 200 {
+		t.Fatal("save failed")
+	}
+	for _, bad := range []string{`{"Set":{"MatchDown":-1}}`, `{"Set":{"MatchUp":1000001}}`} {
+		if post(bad) == 200 {
+			t.Fatal("accepted invalid cap")
+		}
+	}
+	p, err = openPreshare(cache)
+	must(t, err)
+	must(t, p.identity())
+	if p.settings.Limits.MatchUp != 0 {
+		t.Fatal("explicit zero lost")
+	}
+	check := func(down, up int) {
+		t.Helper()
+		cfg, err := p.configuration()
+		must(t, err)
+		if cfg.Options.MaxRecvKbps != down || cfg.Options.MaxSendKbps != up {
+			t.Fatalf("got %d/%d, want %d/%d", cfg.Options.MaxRecvKbps, cfg.Options.MaxSendKbps, down, up)
+		}
+	}
+	check(4096, 64)
+	p.matching = true
+	check(768, 64)
+	p.settings.Limits.MatchUp = 256
+	check(768, 64)
+	p.settings.Limits.Up = 0
+	check(768, 256)
+	p.settings.Limits.Auto = false
+	check(4096, 0)
 }

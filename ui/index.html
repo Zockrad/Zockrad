@@ -171,10 +171,29 @@
           /></label>
         </div>
         <p>0 = unbegrenzt</p>
-        <label
-          ><input id="throttle" type="checkbox" /> Im Match auf 256 / 128 KiB/s
-          begrenzen</label
-        >
+        <label>
+          <input id="throttle" type="checkbox" aria-controls="matchLimits" />
+          Im Match zusätzlich begrenzen
+        </label>
+        <div id="matchLimits" hidden>
+          <div class="recipeGrid">
+            <label
+              >Empfang im Match · KiB/s<input
+                type="number"
+                min="0"
+                max="1000000"
+                id="matchDown"
+            /></label>
+            <label
+              >Versand im Match · KiB/s<input
+                type="number"
+                min="0"
+                max="1000000"
+                id="matchUp"
+            /></label>
+          </div>
+          <p>0 = kein zusätzliches Limit. Das niedrigere Limit gilt.</p>
+        </div>
         <div class="actions">
           <button>Speichern</button
           ><button type="button" id="pauseDownloads"></button>
@@ -242,12 +261,46 @@
           <div class="instrument">
             <div class="cross tl">✦</div>
             <div class="cross br">✷</div>
-            <canvas
-              id="wheel"
-              width="640"
-              height="640"
-              aria-label="Glücksrad mit Spielaliasen"
-            ></canvas>
+            <div id="wheel" role="img" aria-label="Glücksrad mit Spielaliasen">
+              <svg
+                viewBox="-320 -320 640 640"
+                width="100%"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <circle r="301" fill="#231634" />
+                <circle
+                  r="283"
+                  stroke="#473457"
+                  stroke-width="23"
+                  fill="none"
+                />
+                <g
+                  stroke-width="10"
+                  stroke-linecap="round"
+                  fill="none"
+                  stroke-dasharray="0.1 111.034"
+                >
+                  <circle r="283" stroke="#ffa9d5" />
+                  <circle r="283" stroke="#e5ff66" transform="rotate(11.25)" />
+                </g>
+                <g
+                  id="rotor"
+                  text-anchor="middle"
+                  fill="#231634"
+                  font-family="DM, sans-serif"
+                  font-weight="800"
+                ></g>
+                <g
+                  stroke="#231634"
+                  stroke-width="13"
+                  stroke-linecap="round"
+                  transform="rotate(-11)"
+                >
+                  <circle r="82" fill="#fff5e3" stroke-width="7" />
+                  <path d="M-27-35v26M27-35v26M-44 13Q0 73 44 13" fill="none" />
+                </g>
+              </svg>
+            </div>
             <div class="pointer" id="pointer"></div>
             <div id="feature" hidden></div>
           </div>

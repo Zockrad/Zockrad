@@ -59,6 +59,8 @@ func openPreshare(cache string) (*preshare, error) {
 		return nil, e
 	}
 	p := &preshare{root: root}
+	// Seed before decoding so an explicit zero disables that direction's match cap.
+	p.settings.Limits.MatchDown, p.settings.Limits.MatchUp = 256, 128
 	b, e := os.ReadFile(filepath.Join(root, "settings.json"))
 	if errors.Is(e, os.ErrNotExist) {
 		return p, nil

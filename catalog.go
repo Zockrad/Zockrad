@@ -65,7 +65,7 @@ func (h *Host) saveCatalog(games []Game) error {
 	return nil
 }
 func (h *Host) editable() bool {
-	return !h.preparing && h.E.Phase == "lobby" && h.E.Round == 1 && len(h.E.Players) == 0 && len(h.E.Seen) == 0
+	return !h.rehearsal && !h.preparing && h.E.Phase == "lobby" && h.E.Round == 1 && len(h.E.Players) == 0 && len(h.E.Seen) == 0
 }
 func (h *Host) catalogState() catalogView {
 	state := catalogView{Preparing: h.preparing, Editable: h.editable(), Error: h.preparationError}

@@ -15,10 +15,19 @@ import (
 )
 
 type limits struct {
-	Paused, Auto bool
-	Down, Up     int
-	Priority     string
+	Paused, Auto       bool
+	Down, Up           int
+	MatchDown, MatchUp int
+	Priority           string
 }
+
+func cappedRate(normal, match int) int {
+	if match > 0 && (normal == 0 || match < normal) {
+		return match
+	}
+	return normal
+}
+
 type transferMeter struct {
 	samples                   atomic.Pointer[[][2]int64]
 	disk, rate, upload, saved atomic.Int64
@@ -103,7 +112,7 @@ func (a *App) partyLocal(m *http.ServeMux) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		if x := in.Set; x != nil {
-			if min(x.Down, x.Up) < 0 || max(x.Down, x.Up) > 1000000 || len(x.Priority) > 128 {
+			if min(x.Down, x.Up, x.MatchDown, x.MatchUp) < 0 || max(x.Down, x.Up, x.MatchDown, x.MatchUp) > 1000000 || len(x.Priority) > 128 {
 				respond(w, nil, errors.New("Ungültiges Limit"))
 				return
 			}

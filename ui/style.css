@@ -231,10 +231,13 @@ article p,
   min-height: 320px;
   align-self: stretch;
 }
-.instrument canvas {
+.instrument #wheel {
   width: min(95%, 390px);
   height: auto;
-  filter: drop-shadow(0 10px 24px #10091b55);
+  aspect-ratio: 1;
+}
+#wheel svg {
+  display: block;
 }
 .pointer {
   position: absolute;
@@ -437,7 +440,7 @@ footer {
   .instrument {
     min-height: 210px;
   }
-  .instrument canvas {
+  .instrument #wheel {
     width: 215px;
   }
   .pointer {
@@ -676,7 +679,7 @@ button:active:not(:disabled) {
 .stage .hero {
   grid-template-columns: 1fr 1fr;
 }
-.stage .instrument canvas {
+.stage .instrument #wheel {
   width: min(100%, 52vh);
 }
 .stage .hero p {
@@ -689,7 +692,7 @@ button:active:not(:disabled) {
   align-self: center;
   min-height: 0;
 }
-.instrument canvas {
+.instrument #wheel {
   width: min(100%, 435px);
 }
 .instrument .pointer {
@@ -744,7 +747,7 @@ a {
     grid-column: 2;
     grid-row: 1 / 3;
   }
-  .welcome canvas {
+  .welcome #wheel {
     width: min(100%, 600px, 75vh);
   }
   .welcome #below {
@@ -792,7 +795,7 @@ a {
   .welcome .kicker {
     justify-content: center;
   }
-  .welcome canvas {
+  .welcome #wheel {
     width: min(68vw, 280px);
   }
   .brand b,

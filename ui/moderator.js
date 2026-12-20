@@ -173,18 +173,23 @@ function showDesk(view) {
     phase = view.Phase;
   changed(
     "libraryEditor",
-    "<p>" +
-      games.length +
-      (games.length === 1 ? t(" Spiel") : t(" Spiele")) +
-      t(" für dieses Event ausgewählt.</p>") +
-      t(
-        '<button class="primary" data-lib="catalog">Event-Auswahl öffnen</button>',
-      ) +
-      (desk.Preparing
-        ? t('<p role="status">Die Regie bereitet Spiele vor …</p>')
-        : t(
-            "<p>Füge deiner Bibliothek Spiele hinzu und wähle vor dem ersten Beitritt die Titel für das Glücksrad.</p>",
-          )),
+    local.Rehearsal
+      ? t('<button data-tab="live">Zur Generalprobe</button>')
+      : (local.Planning && games.length
+          ? t("<button data-rehearse>Generalprobe</button>")
+          : "") +
+          "<p>" +
+          games.length +
+          (games.length === 1 ? t(" Spiel") : t(" Spiele")) +
+          t(" für dieses Event ausgewählt.</p>") +
+          t(
+            '<button class="primary" data-lib="catalog">Event-Auswahl öffnen</button>',
+          ) +
+          (desk.Preparing
+            ? t('<p role="status">Die Regie bereitet Spiele vor …</p>')
+            : t(
+                "<p>Füge deiner Bibliothek Spiele hinzu und wähle vor dem ersten Beitritt die Titel für das Glücksrad.</p>",
+              )),
   );
   const choice = games
     .map(

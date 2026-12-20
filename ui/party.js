@@ -8,6 +8,12 @@
     last = "",
     audio;
   function roster() {
+    $("strict").parentElement.hidden = !!local.Rehearsal;
+    if (local.Rehearsal)
+      return changed(
+        "roster",
+        t("Simulierte Spieler werden beim Drehen automatisch ergänzt."),
+      );
     const rows = (v.Players || []).map((p) => {
       const r = local.Desk?.Reports?.[p.ID];
       if (!r || v.Now - r.At > 15000)
@@ -254,12 +260,20 @@
       last = key;
     }
   };
-  let settings,
-    busy = false;
+  let settings, pending;
 
-  async function downloads(change, init = false) {
-    if (busy) return;
-    busy = true;
+  // Polls may be skipped. Never drop a Save or Pause click during a poll.
+  function downloads(change, init = false) {
+    if (pending && !change && !init) return;
+    const job = (pending || Promise.resolve()).then(() =>
+      loadDownloads(change, init),
+    );
+    pending = job;
+    return job.finally(() => {
+      if (pending === job) pending = null;
+    });
+  }
+  async function loadDownloads(change, init) {
     try {
       const d = await request(
         "/downloads",
@@ -269,7 +283,10 @@
       if (init) {
         $("down").value = settings.Down;
         $("up").value = settings.Up;
+        $("matchDown").value = settings.MatchDown;
+        $("matchUp").value = settings.MatchUp;
         $("throttle").checked = settings.Auto;
+        $("matchLimits").hidden = !settings.Auto;
       }
       $("pauseDownloads").textContent = settings.Paused
         ? t("Fortsetzen")
@@ -286,7 +303,9 @@
         "/s · " +
         bytes(d.Saved) +
         t(" gemeinsam genutzt") +
-        (d.Match && settings.Auto ? t(" · Matchlimit aktiv") : "");
+        (d.Match && settings.Auto && (settings.MatchDown || settings.MatchUp)
+          ? t(" · Matchlimit aktiv")
+          : "");
       if (d.Extraction) {
         const x = d.Extraction;
         $("rates").textContent +=
@@ -365,13 +384,14 @@
       $("dlMsg").textContent = change ? t("Gespeichert") : "";
     } catch (e) {
       $("dlMsg").textContent = e.message;
-    } finally {
-      busy = false;
     }
   }
   $("downloadsBtn").onclick = () => {
     $("downloads").showModal();
     downloads(null, true);
+  };
+  $("throttle").onchange = () => {
+    $("matchLimits").hidden = !$("throttle").checked;
   };
   $("limits").onsubmit = (e) => {
     e.preventDefault();
@@ -379,6 +399,8 @@
       Down: +$("down").value,
       Up: +$("up").value,
       Auto: $("throttle").checked,
+      MatchDown: +$("matchDown").value,
+      MatchUp: +$("matchUp").value,
     });
   };
   $("pauseDownloads").onclick = () => downloads({ Paused: !settings.Paused });

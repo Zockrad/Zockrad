@@ -75,12 +75,8 @@ func (p *preshare) configuration() (config.Configuration, error) {
 	opt.MaxRecvKbps, opt.MaxSendKbps = lim.Down, lim.Up
 	opt.LimitBandwidthInLan = true
 	if p.matching && lim.Auto {
-		if opt.MaxRecvKbps == 0 || opt.MaxRecvKbps > 256 {
-			opt.MaxRecvKbps = 256
-		}
-		if opt.MaxSendKbps == 0 || opt.MaxSendKbps > 128 {
-			opt.MaxSendKbps = 128
-		}
+		opt.MaxRecvKbps = cappedRate(lim.Down, lim.MatchDown)
+		opt.MaxSendKbps = cappedRate(lim.Up, lim.MatchUp)
 	}
 	wan := p.settings.Enabled
 	opt.GlobalAnnEnabled = wan
